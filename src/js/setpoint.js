@@ -14,135 +14,123 @@
 
 // A library to display a setpoint window
 
-var UI = require('ui');
-var Vector2 = require('vector2');
+var View = require('view');
 var WindowMgr = require('windowmgr');
 var Item = require('item');
-var Util = require('util');
-var Config = require('config');
-var Feature = require('platform/feature');
+var Label = require('label');
+var NumberState = require('number');
+var Refresh = require('refresh');
 /* global module */
 var exports = module.exports = {};
 
-function createWindow(itemName, item, min, max, step, isDimmer, success) {
-  var setpointWindow = new UI.Window({
-    status: {
-      color: Config.statusTextColor,
-      backgroundColor: Config.statusBackgroundColor
-    },
-    action: {
-			up: 'images/action_icon_up.png',
-			down: 'images/action_icon_down.png',
-			backgroundColor: Config.actionBackgroundColor
-	  },
-    backgroundColor: Config.windowBackgroundColor
-  });
+// how much a dimmer changes in percent if the sitemap doesn't say so
+var DIMMER_STEP = 10;
 
-  if (isDimmer) {
-    setpointWindow.action('select', 'images/action-icon-onoff.png');
+function show(itemName, widget, min, max, step, isDimmer, success) {
+  // the widget has its own state if the sitemap shows another unit than the item uses
+  var hasOwnState = !!widget.state;
+  var number = Item.parseNumber(widget.item, widget.state || widget.item.state);
+  var isSending = false;
+  var hasNewValue = false;
+
+  // items without a unit may still have one in the sitemap, which is not part of the command
+  var shownUnit = isDimmer ? '%' : number && number.unit || Label.getUnit(widget.label);
+
+  function describe() {
+    return number ? NumberState.format({ value: number.value, unit: shownUnit }) : '-';
   }
 
-  //Square vs Round watches
-  var x = Feature.rectangle(0, 15);
-  var yOffset = Feature.rectangle(0, 5);
-  var width = Feature.rectangle(114, 120);
-  var textAlign = Feature.rectangle('left', 'center');
-
-  var titleText = new UI.Text({
-    position: new Vector2(x, 15 + yOffset),
-    size: new Vector2(width, 84),
-    font: 'gothic-28-bold',
-		textOverflow: 'wrap',
-    text: itemName,
-    textAlign: textAlign,
-    color: Config.windowTextColor
+  var window = View.createItemWindow(itemName, describe(), {
+    up: 'images/action_icon_up.png',
+    select: isDimmer ? 'images/action-icon-onoff.png' : undefined,
+    down: 'images/action_icon_down.png'
   });
 
-	var stateText = new UI.Text({
-    position: new Vector2(x, 105 - yOffset),
-    size: new Vector2(width, 84),
-    font: 'bitham-42-medium-numbers',
-    text: item.state,
-    textAlign: textAlign,
-    color: Config.windowTextColor
-  });
-
-  setpointWindow.add(titleText);
-  setpointWindow.add(stateText);
-
-  var deltaSetpoint = function (delta) {
-    var newState = ~~item.state + delta;
-    Util.log('newstate: ' + newState);
-    if (newState > max) {
-      newState = max;
+  // Shows changes from elsewhere. The item can't tell the state in the unit of the widget.
+  var restartRefresh = hasOwnState ? function () {} : Refresh.create(window, widget.item.link, function (data) {
+    var shownState = describe();
+    if (isSending) {
+      return false;
     }
-    if (newState < min) {
-      newState = min;
+    widget.item.state = data.state;
+    number = Item.parseNumber(widget.item, data.state);
+    if (describe() === shownState) {
+      return false;
     }
-    Item.sendCommand(item, newState.toString(), function () {
-      stateText.text(item.state);
-    });
-  };
-
-  setpointWindow.on('click', 'up', function (event) {
-    deltaSetpoint(step);
+    window.setState(describe());
+    return true;
   });
 
-  setpointWindow.on('longClick', 'up', function (event) {
-    deltaSetpoint(step * 10);
-  });
-
-  setpointWindow.on('click', 'down', function (event) {
-    deltaSetpoint(-step);
-  });
-
-  setpointWindow.on('longClick', 'down', function (event) {
-    deltaSetpoint(-step * 10);
-  });
-
-  if (isDimmer) {
-    setpointWindow.on('click', 'select', function (event) {
-      var newState = (~~item.state == min) ? max : min;
-      Util.log('newstate: ' + newState);
-      Item.sendCommand(item, newState.toString(), function() {
-        stateText.text(item.state);
-      });
+  // Sends one command at a time, so that the last one wins. If the buttons are pressed faster than
+  // the server answers, the values in between are skipped.
+  function send() {
+    isSending = true;
+    hasNewValue = false;
+    Item.sendCommand(widget.item, NumberState.format(number), function () {
+      isSending = false;
+      if (hasOwnState) {
+        widget.state = widget.item.state;
+      }
+      if (hasNewValue) {
+        send();
+      } else {
+        restartRefresh();
+        success();
+      }
+    }, function () {
+      isSending = false;
     });
   }
 
-  setpointWindow.on('click', 'back', function (event) {
-    WindowMgr.pop();
-    success();
-  });
+  function setValue(value) {
+    number = { value: value, unit: number ? number.unit : '' };
+    window.setState(describe());
+    // a response from before the command would show the old state again
+    restartRefresh();
+    hasNewValue = true;
+    if (!isSending) {
+      send();
+    }
+  }
 
-  return setpointWindow;
+  function change(delta) {
+    // if there is no current value to change, start from the lowest one
+    setValue(number ? NumberState.add(number.value, delta, min, max) : min || 0);
+  }
+
+  function changeOnClick(button, delta) {
+    window.on('click', button, function () {
+      change(delta);
+    });
+    window.on('longClick', button, function () {
+      change(delta * 10);
+    });
+  }
+  changeOnClick('up', step);
+  changeOnClick('down', -step);
+
+  if (isDimmer) {
+    window.on('click', 'select', function () {
+      // off is always 0, even if the slider starts at a higher value
+      setValue(number && number.value > 0 ? 0 : max);
+    });
+  }
+
+  WindowMgr.push(window);
 }
 
-exports.number = function (numberName, numberItem, min, max, step, success) {
-  if (min) {
-    min = ~~min;
-  } else {
-    min = Number.MIN_VALUE;
-  }
-  if (max) {
-    max = ~~max;
-  } else {
-    max = Number.MAX_VALUE;
-  }
-  if (step) {
-    step = ~~step;
-  } else {
-    step = 1;
-  }
-  var window = createWindow(numberName, numberItem, min, max, step, false, success);
-  WindowMgr.push(window);
+exports.number = function (itemName, widget, success) {
+  show(itemName, widget,
+    NumberState.firstNumber(widget.minValue, widget.min),
+    NumberState.firstNumber(widget.maxValue, widget.max),
+    NumberState.firstNumber(widget.step) || 1,
+    false, success);
 };
 
-exports.dimmer = function (dimmerName, dimmerItem, success) {
-  // handle openHAB2's hue color channels as dimmers
-  if (dimmerItem.type == 'Color' && dimmerItem.state && dimmerItem.state.toString().split(',').length == 3) {
-      dimmerItem.state = dimmerItem.state.toString().split(',')[2];
-  }
-  var window = createWindow(dimmerName, dimmerItem, 0, 100, 1, true, success);
-  WindowMgr.push(window);
+exports.dimmer = function (itemName, widget, success) {
+  show(itemName, widget,
+    NumberState.firstNumber(widget.minValue, widget.min, 0),
+    NumberState.firstNumber(widget.maxValue, widget.max, 100),
+    NumberState.firstNumber(widget.step) || DIMMER_STEP,
+    true, success);
 };

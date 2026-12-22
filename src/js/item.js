@@ -15,36 +15,48 @@
 // A library to communicate with items
 
 var Util = require('util');
-var Config = require('config');
-var ajax = require('ajax');
+var Rest = require('rest');
+var NumberState = require('number');
 /* global module */
 var exports = module.exports = {};
 
-exports.sendCommand = function (item, command, success) {
-  Util.log('sending command: ' + command + ' to ' + item.name + ', url: ' + item.link);
-  ajax(
-    {
-      url: item.link,
-      method: 'post',
-      type: 'text',
-      data: command,
-      headers: {
-        'Content-Type': 'text/plain',
-        Authorization: Config.auth
-      }
-    },
-    
-    function (data) {
-      Util.log('Successfully sent command: ' + data);
-      // refresh local item state
-      // XXX really, this should be done through http long polling
+// Returns the type of an item without the dimension of a number, e.g. "Number" for
+// "Number:Temperature", and without the suffix of openHAB 1, e.g. "NumberItem". Groups count as
+// what they contain, and as "Group" if that is undefined.
+exports.getType = function (item) {
+  var type = item.type === 'Group' && item.groupType || item.type || '';
+  return type.split(':')[0].replace(/Item$/, '');
+};
+
+// Returns the value and unit of a state of the item, or undefined if it isn't a number. The number
+// of a color is its brightness, as colors consist of hue, saturation and brightness.
+exports.parseNumber = function (item, state) {
+  var parts = (state || '').toString().split(',');
+  if (exports.getType(item) !== 'Color' || parts.length !== 3) {
+    return NumberState.parse(state);
+  }
+  var brightness = NumberState.parse(parts[2]);
+  return brightness && { value: Math.round(brightness.value), unit: '' };
+};
+
+// failure is optional, as an error is shown anyway
+exports.sendCommand = function (item, command, success, failure) {
+  var showError = Rest.createFailureHandler("Can't set state");
+  Util.log('sending command to ' + item.name);
+  Rest.postText(
+    item.link,
+    command,
+
+    function () {
       item.state = command;
       success();
     },
-    
-    function (error) {
-      Util.log('Failed to send command: ' + error);
-      Util.error('Comm Error', "Can't set state");
+
+    function (error, status, req) {
+      if (failure) {
+        failure();
+      }
+      showError(error, status, req);
     }
   );
 };

@@ -1,0 +1,112 @@
+#include "simply_res.h"
+
+#include "util/color.h"
+#include "util/graphics.h"
+#include "util/memory.h"
+#include "util/window.h"
+
+#include <pebble.h>
+
+static bool id_filter(List1Node *node, void *data) {
+  return (((SimplyImage*) node)->id == (uint32_t)(uintptr_t) data);
+}
+
+static void destroy_image(SimplyRes *self, SimplyImage *image) {
+  if (!image) {
+    return;
+  }
+
+  list1_remove(&self->images, &image->node);
+  gbitmap_destroy(image->bitmap);
+  free(image->palette);
+  free(image);
+}
+
+static void setup_image(SimplyImage *image) {
+  image->is_palette_black_and_white = gbitmap_is_palette_black_and_white(image->bitmap);
+
+  if (!image->is_palette_black_and_white) {
+    return;
+  }
+
+  GColor8 *palette = gbitmap_get_palette(image->bitmap);
+  GColor8 *palette_copy = malloc0(2 * sizeof(GColor8));
+  memcpy(palette_copy, palette, 2 * sizeof(GColor8));
+  gbitmap_set_palette(image->bitmap, palette_copy, false);
+  image->palette = palette_copy;
+}
+
+bool simply_res_evict_image(SimplyRes *self) {
+  SimplyImage *last_image = (SimplyImage *)list1_last(self->images);
+  if (!last_image) {
+    return false;
+  }
+
+  destroy_image(self, last_image);
+  return true;
+}
+
+static void add_image(SimplyRes *self, SimplyImage *image) {
+  list1_prepend(&self->images, &image->node);
+
+  setup_image(image);
+
+  window_stack_schedule_top_window_render();
+}
+
+static SimplyImage *create_image(SimplyRes *self, uint32_t id) {
+  SimplyImage *image = NULL;
+  while (!(image = malloc0(sizeof(*image)))) {
+    if (!simply_res_evict_image(self)) {
+      return NULL;
+    }
+  }
+
+  while (!(image->bitmap = gbitmap_create_with_resource(id))) {
+    if (!simply_res_evict_image(self)) {
+      free(image);
+      return NULL;
+    }
+  }
+
+  image->id = id;
+
+  return image;
+}
+
+SimplyImage *simply_res_get_image(SimplyRes *self, uint32_t id) {
+  if (!id || id > self->num_bundled_res) {
+    return NULL;
+  }
+  SimplyImage *image = (SimplyImage*) list1_find(self->images, id_filter, (void*)(uintptr_t) id);
+  if (image) {
+    return image;
+  }
+  image = create_image(self, id);
+  if (image) {
+    add_image(self, image);
+  }
+  return image;
+}
+
+void simply_res_clear(SimplyRes *self) {
+  while (self->images) {
+    destroy_image(self, (SimplyImage*) self->images);
+  }
+}
+
+SimplyRes *simply_res_create() {
+  SimplyRes *self = malloc(sizeof(*self));
+  *self = (SimplyRes) { .images = NULL };
+
+  while (resource_get_handle(self->num_bundled_res + 1)) {
+    ++self->num_bundled_res;
+  }
+
+  return self;
+}
+
+void simply_res_destroy(SimplyRes *self) {
+  simply_res_clear(self);
+  free(self);
+}

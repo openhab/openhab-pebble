@@ -1,50 +1,116 @@
 # openHAB
-An openHAB client for Pebble, written using the Pebble.js framework.
+An openHAB client for Pebble watches.
 
-## Maintainer
-This repo needs a **new maintainer**.  With Pebble shutting down operations after its
-sale to Fitbit, the current maintainer has moved on to other wearable technology for
-home automation.  If you are interested in taking over maintenance of this repo, please
-send email to pebble@openhab.org
+The app runs on all Pebble watches, including Pebble 2 Duo, Pebble Time 2 and Pebble Round 2.
 
 ## Configuration
 After installing the application on your Pebble via the Pebble app on your phone,
-go to the Configuration screen for the app on your phone to enter the necessary
-information below.
+open the settings of the openHAB app there to enter the necessary information below.
+
+The Pebble app asks whether openHAB may access your local network, the internet and the
+microphone. Without network access, the app reports that the network is blocked. You can change
+the permissions in the Pebble app later on. The microphone is only used for voice commands.
 
 ### Local URL
 This is the URL that you use to contact your openHAB server when within your home
-network (i.e. behind your firewall).  Typically, this connection can be left
-unsecured.  On first launch, this url is set to http://demo.openhab.org:8080.
+network (i.e. behind your firewall), e.g. `http://openhab.local:8080`.
+
+If neither a server nor an API token or local login is set, the app looks for a server at
+`http://openhab.local:8080` and `http://openhabian.local:8080` when it starts, and saves the one
+it finds here. Phones resolve these names through mDNS. Servers with another host name can't be
+found, because watch apps can't browse for mDNS services. If there is none, the watch offers to
+scan the network or to use the public demo server at https://demo.openhab.org.
+
+The scan asks every address of your home network for openHAB on port 8080. Watch apps don't know
+the address of the phone, so the app first looks for a router at the usual addresses (ending in .1
+or .254) of 192.168.0.x to 192.168.255.x and a few other networks. If that doesn't lead to a server, it
+scans 192.168.0.x, 192.168.1.x, 192.168.178.x, 192.168.2.x and 10.0.0.x. The guest network of
+FRITZ!Box routers (192.168.179.x) is left out.
 
 ### Remote URL
 This is the URL that you use to contact your openHAB server when you are away from
-your home, outside your firewall (i.e. from the Internet).  This connection should
-be highly secured with SSL (e.g. https://)  and authentication.  If you don't plan
-to access your server from the Internet, this field can be left blank.
-
-### Username
-If you have secured your server using authentication, enter your username here.
-Otherwise, this field can be left blank.
-
-**IMPORTANT: If you are using openHAB 3 and the app won't connect with a "Comm error:
-can't fetch sitemaps" errors, you likely have to specify an API token here, even if
-the sitemaps are accessible anonymously, because the Pebble app sends an invalid empty
-Basic authorization header even if you leave this field blank.)**
-
-**See https://www.openhab.org/docs/configuration/restdocs.html#with-an-api-token, create
-an API token for the Pebble app and copy it in the Username field.**
-
-### Password
-The password for servers using authentication, otherwise blank.
+your home, e.g. https://home.myopenhab.org. It is used if the local URL can't be reached.
+This connection should be secured with SSL (i.e. https://, which is the default) and authentication. If you
+don't plan to access your server from the Internet, this field can be left blank.
+For myopenHAB, it is enough to enter the remote username and password. The app then uses
+https://home.myopenhab.org.
 
 ### Sitemap
-If you have more than one sitemap, you can set the default one with this field.
-If you only have one sitemap, this field can be left blank, and your sitemap will
-be auto selected by the Pebble app.  If your preconfigured sitemap cannot be found,
-or if you have more than one sitemap and have not specified a default, the sitemap
-list will be shown when you launch the app.  The sitemap list can also be show by
-long pressing the SELECT button from an items page.
+If you have more than one sitemap, the watch asks which one to open and saves your choice in this
+field, so it only asks again if your server doesn't have this sitemap any more. To open another one,
+choose it here. The list contains the sitemaps that the app has found on your server. Before the app
+has connected to a server for the first time, you can enter the name or label of a sitemap instead.
+
+### API token
+By default, openHAB allows access to sitemaps and items without a login, and this field
+can be left blank. Otherwise, [create an API token](https://www.openhab.org/docs/configuration/apitokens.html)
+and enter it here. It is used for both the local and the remote URL.
+
+### Remote username and password
+The login for the remote URL. For myopenHAB, this is your email address and password.
+
+### Local username and password
+Only needed if your local server or a reverse proxy in front of it requires basic
+authentication. openHAB itself doesn't accept it unless you enable it.
+
+### Colors
+Light, dark, or black on white, which is the easiest to read on some displays.
+
+### Language
+The app and its settings use the language of the Pebble app on your phone: English, Dutch, French,
+German, Italian, Polish, Portuguese or Spanish. For other languages, they are in English.
+
+## Usage
+* SELECT opens a page or changes an item: it toggles switches, dimmers and colors, and opens a
+  list for mappings and selections.
+* Setpoints and sliders open a window in which UP and DOWN change the value by one step, or by ten
+  steps if you hold the button. SELECT turns a dimmer on or off. The step of a dimmer is 10 % unless
+  the sitemap has another one, e.g. `Slider item=Light step=5`.
+* Color pickers work like dimmers, and change the brightness.
+* Rollershutters open a window with UP, STOP (SELECT) and DOWN.
+* Hold SELECT on a page to send a [voice command](#voice-commands).
+* Pages update themselves every 3 seconds while they are open, and every 10 seconds if nothing has
+  changed for two minutes. If the server can't be reached any more, they try the other URL.
+
+### Voice commands
+Hold SELECT on a page and speak. This needs a watch with a microphone, i.e. any except the original
+Pebble and Pebble Steel. If there is an item with the name `VoiceCommand`, voice commands are sent to it, so that your rules
+can handle them. Otherwise, they are sent to the default human language interpreter, which you can
+choose in the voice settings of openHAB. The watch shows its answer. Don't choose the rule-based
+interpreter unless its item exists, as it doesn't report an error in this case.
+
+## Development
+Install the [Pebble SDK](https://developer.repebble.com/sdk/), then build the app and run it
+in an emulator:
+
+```
+pebble build
+pebble install --emulator emery
+```
+
+The tests need Node.js 20 or later:
+
+```
+node --test test/*.test.js
+```
+
+The translations are in `src/js/locales`. To add a language, copy one of the files, translate the
+texts on the right, and add it to `src/js/i18n.js`. Watches can't show Cyrillic, Greek or Asian
+letters unless the user has installed a language pack.
+
+The app is written in JavaScript, using the [Pebble.js](https://github.com/pebble/pebblejs)
+framework. Pebble.js is no longer maintained, so a copy of it (commit `78f2e10`) is part of
+this repository, with changes to support current watches and phone apps:
+
+* The files of the openHAB app are the ones directly in `src/js`, except for `loader.js` and `main.js`,
+  and the ones in `src/js/locales`.
+* The parts of Pebble.js that the app doesn't use have been removed, for example timeline, wakeup,
+  accelerometer, vibration, animations, shapes, images within windows and custom fonts.
+* The watch (`src/simply`) and the phone (`src/js/ui/simply-pebble.js`) exchange numbered commands. The
+  order in `simply_msg_commands.h` must match `CommandPackets` in `simply-pebble.js`.
+* All other files in `src` and the `wscript` belong to Pebble.js. See [its license](src/PEBBLEJS-LICENSE).
+
+The `uuid` in `appinfo.json` identifies the app in the Pebble appstore and must not be changed.
 
 ## Community: How to Get Involved
 
@@ -53,7 +119,7 @@ participation in the project. Read more in the [how to contribute](CONTRIBUTING.
 guide.
 
 In case of problems or questions, please refer to the [openHAB Pebble application issue 
-tracker](https://github.com/openhab/openhab.pebble/issues?page=1&state=open).
+tracker](https://github.com/openhab/openhab-pebble/issues).
 
 ## Trademark Disclaimer
 
