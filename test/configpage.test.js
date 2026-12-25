@@ -26,7 +26,11 @@ test('does not let the server change the settings page', () => {
 });
 
 test('shares nothing with other apps unless the user turns it on', () => {
-  const getValue = (options) => JSON.parse(/\)\((\{.*?\}),"pebblejs/.exec(createHtml(options, []))[1]).shareWithApps;
-  assert.strictEqual(getValue({}), 'off');
-  assert.strictEqual(getValue({ shareWithApps: 'on' }), 'on');
+  const getValues = (options) => {
+    const { shareWithApps, acceptCommands } = JSON.parse(/\)\((\{.*?\}),"pebblejs/.exec(createHtml(options, []))[1]);
+    return [shareWithApps, acceptCommands];
+  };
+  assert.deepStrictEqual(getValues({}), ['off', 'off']);
+  assert.deepStrictEqual(getValues({ shareWithApps: 'on' }), ['on', 'off']);
+  assert.deepStrictEqual(getValues({ acceptCommands: 'on' }), ['off', 'on']);
 });

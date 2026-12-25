@@ -56,6 +56,10 @@ authentication. openHAB itself doesn't accept it unless you enable it.
 ### Share with other apps
 Off by default. See [Use openHAB in other watchfaces and apps](#use-openhab-in-other-watchfaces-and-apps).
 
+### Accept commands from other apps
+Off by default. Other apps can then send any sentence to openHAB. See
+[Use openHAB in other watchfaces and apps](#use-openhab-in-other-watchfaces-and-apps).
+
 ### Colors
 Light, dark, or black on white, which is the easiest to read on some displays.
 
@@ -99,7 +103,15 @@ Items that aren't part of it are not shared.
 | `home/sensor` | Measurement, status and alarm points, and equipment that is a single contact or number item: `name`, `room`, `value` and `kind`, e.g. `temperature` |
 
 The actions `set_on`, `toggle` and `set_brightness` control a light, a location or, with the id `home`, all
-lights. Other equipment can't be controlled. Sources and actions work like those of the Hue plugin for Pebble.
+lights. They can't control other equipment. Sources and actions work like those of the Hue plugin for Pebble.
+
+The action `ask` sends a command or question in natural language, its argument `text`, to openHAB and returns
+the answer. It works like the [voice commands](#voice-commands) on the watch: if there is an item with the name
+`VoiceCommand`, the text is sent to it and there is no answer. Otherwise, the default human language interpreter
+answers. This way, other apps can control everything that the interpreter can, regardless of the semantic model.
+You therefore have to turn it on separately, with *Accept commands from other apps*, and allow each
+app that wants to use it in the Pebble app. Once you have allowed Index to use the plugin, it can use this action too.
+The phone gives up if openHAB doesn't answer within 20 seconds.
 
 If you have both a local and a remote URL, the plugin uses the server that answers first.
 

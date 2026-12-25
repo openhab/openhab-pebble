@@ -43,6 +43,8 @@ var fields = [
   { section: 'Other apps' },
   { id: 'shareWithApps', label: 'Share with other apps', type: 'checkbox', default: 'off',
     help: 'Other watchfaces, apps and the Index assistant can then see your lights and sensors and switch the lights. Uses the semantic model of openHAB.' },
+  { id: 'acceptCommands', label: 'Accept commands from other apps', type: 'checkbox', default: 'off',
+    help: 'Other apps and the Index assistant can then send any sentence to openHAB, like a voice command on the watch. They can control everything that your voice commands can.' },
   { section: 'Appearance' },
   { id: 'theme', label: 'Colors', type: 'select',
     options: { light: 'Light', dark: 'Dark', monochrome: 'Black on white' } }

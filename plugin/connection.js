@@ -33,6 +33,11 @@ function createError(code, message) {
 }
 exports.createError = createError;
 
+// whether openHAB refused a request with this HTTP status
+exports.hasStatus = function (err, status) {
+  return !!err.response && err.response.status === status;
+};
+
 function readStorage(key) {
   try {
     return JSON.parse(localStorage.getItem(key)) || {};
@@ -59,7 +64,9 @@ function send(server, path, init) {
     if (response.status === 401 || response.status === 403) {
       throw createError('AUTH_REQUIRED', 'openHAB denied access. Check the API token and login in the settings.');
     }
-    throw createError('UNKNOWN', 'openHAB answered with HTTP ' + response.status + '.');
+    var error = createError('UNKNOWN', 'openHAB answered with HTTP ' + response.status + '.');
+    error.response = response;
+    throw error;
   }, function (err) {
     // without the address, as other apps get to see this message
     throw err && err.name === 'NotAllowedError' ?
@@ -111,8 +118,10 @@ exports.connect = function (options) {
   return found.then(function (server) {
     return function (path, init) {
       return send(server, path, init).catch(function (err) {
-        // look for the server again next time
-        localStorage.removeItem(LAST_SERVER_KEY);
+        if (!exports.hasStatus(err, 400) && !exports.hasStatus(err, 404)) {
+          // look for the server again next time
+          localStorage.removeItem(LAST_SERVER_KEY);
+        }
         throw err;
       });
     };
