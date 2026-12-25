@@ -15,8 +15,8 @@
 // A library to talk to the REST API of the openHAB server
 
 var ajax = require('ajax');
-var Base64 = require('base64');
 var Config = require('config');
+var Server = require('server');
 var Util = require('util');
 var translate = require('i18n').translate;
 /* global module */
@@ -37,24 +37,8 @@ exports.resolve = function (url) {
 };
 
 exports.authHeaders = function () {
-  var username = Config.isRemote ? Config.remoteUsername : Config.localUsername;
-  var password = Config.isRemote ? Config.remotePassword : Config.localPassword;
-  var headers = {};
-  if (Config.isServerMissing) {
-    // the credentials aren't meant for the demo server
-    return headers;
-  }
-  if (username || password) {
-    headers.Authorization = 'Basic ' + Base64.encode(username + ':' + password);
-    if (Config.apiToken) {
-      // myopenHAB needs its own login in the Authorization header
-      headers['X-OPENHAB-TOKEN'] = Config.apiToken;
-    }
-  } else if (Config.apiToken) {
-    // preferred, because phones remove this header if they get redirected to another server
-    headers.Authorization = 'Bearer ' + Config.apiToken;
-  }
-  return headers;
+  // the credentials aren't meant for the demo server
+  return Config.isServerMissing ? {} : Server.authHeaders(Config, Config.isRemote);
 };
 
 function request(options, success, failure, timeout) {

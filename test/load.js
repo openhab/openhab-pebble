@@ -1,6 +1,7 @@
 'use strict';
 
 // Loads the modules of the app the way its loader does: by their path within src/js.
+// The modules of the plugin are found as well.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +14,7 @@ exports.createLoader = function (mocks, globals) {
   return function load(name) {
     const key = name.replace(/\.js$/, '');
     if (!(key in cache)) {
-      const file = [key, `lib/${key}`, `ui/${key}`, `platform/${key}`]
+      const file = [key, `lib/${key}`, `ui/${key}`, `platform/${key}`, `../../plugin/${key}`]
         .flatMap((candidate) => [`${candidate}.js`, `${candidate}.json`])
         .map((candidate) => path.join(root, candidate))
         .find((candidate) => fs.existsSync(candidate));

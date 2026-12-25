@@ -5,6 +5,207 @@
     ],
     "companyName": "pebble@openhab.org",
     "longName": "openHAB",
+    "plugin": {
+        "actions": [
+            {
+                "callerPermissions": [
+                    "HomeControl"
+                ],
+                "description": "Turn a light, a room or the whole home on or off.",
+                "name": "set_on",
+                "parameters": {
+                    "properties": {
+                        "instanceId": {
+                            "description": "Id from the matching home/* source. The id of the whole home is home.",
+                            "type": "string"
+                        },
+                        "item": {
+                            "description": "Which kind of thing instanceId names.",
+                            "enum": [
+                                "home_lights",
+                                "room_lights",
+                                "light"
+                            ],
+                            "type": "string"
+                        },
+                        "on": {
+                            "type": "boolean"
+                        }
+                    },
+                    "required": [
+                        "instanceId",
+                        "on"
+                    ],
+                    "type": "object"
+                },
+                "targets": [
+                    "home/home_lights/on",
+                    "home/room_lights/on",
+                    "home/light/on"
+                ]
+            },
+            {
+                "callerPermissions": [
+                    "HomeControl"
+                ],
+                "description": "Turn a light, a room or the whole home on if it is off, or off if any of its lights is on.",
+                "name": "toggle",
+                "parameters": {
+                    "properties": {
+                        "instanceId": {
+                            "description": "Id from the matching home/* source. The id of the whole home is home.",
+                            "type": "string"
+                        },
+                        "item": {
+                            "description": "Which kind of thing instanceId names.",
+                            "enum": [
+                                "home_lights",
+                                "room_lights",
+                                "light"
+                            ],
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "instanceId"
+                    ],
+                    "type": "object"
+                },
+                "targets": [
+                    "home/home_lights/on",
+                    "home/room_lights/on",
+                    "home/light/on"
+                ]
+            },
+            {
+                "callerPermissions": [
+                    "HomeControl"
+                ],
+                "description": "Set brightness as a percentage. 0 turns it off.",
+                "name": "set_brightness",
+                "parameters": {
+                    "properties": {
+                        "instanceId": {
+                            "description": "Id from the matching home/* source. The id of the whole home is home.",
+                            "type": "string"
+                        },
+                        "item": {
+                            "description": "Which kind of thing instanceId names.",
+                            "enum": [
+                                "home_lights",
+                                "room_lights",
+                                "light"
+                            ],
+                            "type": "string"
+                        },
+                        "percent": {
+                            "maximum": 100,
+                            "minimum": 0,
+                            "type": "integer"
+                        }
+                    },
+                    "required": [
+                        "instanceId",
+                        "percent"
+                    ],
+                    "type": "object"
+                },
+                "targets": [
+                    "home/home_lights/brightness",
+                    "home/room_lights/brightness",
+                    "home/light/brightness"
+                ]
+            }
+        ],
+        "definesPermissions": [
+            {
+                "kind": "write",
+                "label": "Control your lights",
+                "name": "HomeControl"
+            },
+            {
+                "kind": "read",
+                "label": "See the sensors in your home",
+                "name": "HomeSensors"
+            }
+        ],
+        "description": "The user's openHAB smart home. Reads the lights of a room or the whole home, and sensors such as temperature, windows, doors and motion. Turns lights on and off and dims them.",
+        "script": "build/plugin.js",
+        "sources": [
+            {
+                "category": "home",
+                "items": [
+                    "room_lights",
+                    "light"
+                ],
+                "properties": {
+                    "brightness": [
+                        "numericValue",
+                        "shortText"
+                    ],
+                    "name": [
+                        "shortText"
+                    ],
+                    "on": [
+                        "boolean",
+                        "shortText"
+                    ]
+                },
+                "suggestedRefreshIntervalSec": 30,
+                "supportsMultiple": true
+            },
+            {
+                "category": "home",
+                "items": [
+                    "home_lights"
+                ],
+                "properties": {
+                    "brightness": [
+                        "numericValue",
+                        "shortText"
+                    ],
+                    "name": [
+                        "shortText"
+                    ],
+                    "on": [
+                        "boolean",
+                        "shortText"
+                    ]
+                },
+                "suggestedRefreshIntervalSec": 30,
+                "supportsMultiple": false
+            },
+            {
+                "callerPermissions": [
+                    "HomeSensors"
+                ],
+                "category": "home",
+                "items": [
+                    "sensor"
+                ],
+                "properties": {
+                    "kind": [
+                        "shortText"
+                    ],
+                    "name": [
+                        "shortText"
+                    ],
+                    "room": [
+                        "shortText"
+                    ],
+                    "value": [
+                        "numericValue",
+                        "boolean",
+                        "timestamp",
+                        "shortText",
+                        "longText"
+                    ]
+                },
+                "suggestedRefreshIntervalSec": 60,
+                "supportsMultiple": true
+            }
+        ]
+    },
     "projectType": "native",
     "resources": {
         "media": [
@@ -68,7 +269,7 @@
     ],
     "uuid": "73ad05b2-2f62-4f57-934a-0f820530f401",
     "versionCode": 2,
-    "versionLabel": "2.0",
+    "versionLabel": "2.1",
     "watchapp": {
         "hiddenApp": false,
         "watchface": false

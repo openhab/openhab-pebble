@@ -15,6 +15,7 @@
 // A library to fetch settings from the settings page on the phone
 
 var Settings = require('settings');
+var Server = require('server');
 var ConfigPage = require('configpage');
 var Theme = require('theme');
 /* global module */
@@ -25,13 +26,6 @@ exports.onConfigChanged = function () {};
 
 var DEMO_URL = 'https://demo.openhab.org';
 var OLD_DEMO_URL = 'http://demo.openhab.org:8080';
-var MYOPENHAB_URL = 'https://home.myopenhab.org';
-
-// scheme is what to use if the user hasn't entered any
-function normalizeUrl(url, scheme) {
-  url = (url || '').trim().replace(/\/+$/, '');
-  return !url || /^https?:\/\//i.test(url) ? url : scheme + url;
-}
 
 // Before 2.0, there was only one login for both servers, and an API token had to be entered as
 // the username.
@@ -42,7 +36,7 @@ function migrateSettings() {
     Settings.option('apiToken', username);
   } else if (username) {
     Settings.option({ localUsername: username, localPassword: password });
-    if (normalizeUrl(Settings.option('remoteUrl'), 'https://')) {
+    if (Server.normalizeUrl(Settings.option('remoteUrl'), 'https://')) {
       // otherwise, this would send the local login to myopenHAB
       Settings.option({ remoteUsername: username, remotePassword: password });
     }
@@ -50,7 +44,7 @@ function migrateSettings() {
   Settings.option({ username: '', password: '', token: '' });
   // earlier versions saved the demo server when there was no local URL
   if (!Settings.option('demoUrlMigrated')) {
-    var localUrl = normalizeUrl(Settings.option('localUrl'), 'http://');
+    var localUrl = Server.normalizeUrl(Settings.option('localUrl'), 'http://');
     if (localUrl === OLD_DEMO_URL || localUrl === DEMO_URL) {
       Settings.option('localUrl', '');
     }
@@ -60,17 +54,9 @@ function migrateSettings() {
 
 // populates exports from the settings
 function readSettings() {
-  exports.apiToken = Settings.option('apiToken') || '';
-  exports.localUsername = Settings.option('localUsername') || '';
-  exports.localPassword = Settings.option('localPassword') || '';
-  exports.remoteUsername = Settings.option('remoteUsername') || '';
-  exports.remotePassword = Settings.option('remotePassword') || '';
-
-  exports.localUrl = normalizeUrl(Settings.option('localUrl'), 'http://');
-  // the login must not be sent through the internet without encryption by accident
-  exports.remoteUrl = normalizeUrl(Settings.option('remoteUrl'), 'https://');
-  if (!exports.remoteUrl && exports.remoteUsername && exports.remotePassword) {
-    exports.remoteUrl = MYOPENHAB_URL;
+  var servers = Server.read(Settings.option());
+  for (var name in servers) {
+    exports[name] = servers[name];
   }
   // without any server, there is only the demo server left to offer
   exports.isServerMissing = !exports.localUrl && !exports.remoteUrl;

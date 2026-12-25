@@ -53,6 +53,9 @@ The login for the remote URL. For myopenHAB, this is your email address and pass
 Only needed if your local server or a reverse proxy in front of it requires basic
 authentication. openHAB itself doesn't accept it unless you enable it.
 
+### Share with other apps
+Off by default. See [Use openHAB in other watchfaces and apps](#use-openhab-in-other-watchfaces-and-apps).
+
 ### Colors
 Light, dark, or black on white, which is the easiest to read on some displays.
 
@@ -78,6 +81,27 @@ Pebble and Pebble Steel. If there is an item with the name `VoiceCommand`, voice
 can handle them. Otherwise, they are sent to the default human language interpreter, which you can
 choose in the voice settings of openHAB. The watch shows its answer. Don't choose the rule-based
 interpreter unless its item exists, as it doesn't report an error in this case.
+
+## Use openHAB in other watchfaces and apps
+The app contains a [plugin](https://developer.repebble.com/guides/plugins/preview/) for the Pebble app
+2.0 or later. If you turn on *Share with other apps* in the settings, other watchfaces and apps, and the
+Index assistant, can use your openHAB without setting up the server again. The Pebble app lets you decide
+which apps may do so.
+
+The plugin finds your devices in the [semantic model](https://www.openhab.org/docs/tutorial/model.html).
+Items that aren't part of it are not shared.
+
+| Source | Content |
+| --- | --- |
+| `home/light` | Each light: `name`, `on` and `brightness`. This is equipment of the class Light Source, and control points with the property Light. |
+| `home/room_lights` | The same for all lights of a location together |
+| `home/home_lights` | The same for all lights |
+| `home/sensor` | Measurement, status and alarm points, and equipment that is a single contact or number item: `name`, `room`, `value` and `kind`, e.g. `temperature` |
+
+The actions `set_on`, `toggle` and `set_brightness` control a light, a location or, with the id `home`, all
+lights. Other equipment can't be controlled. Sources and actions work like those of the Hue plugin for Pebble.
+
+If you have both a local and a remote URL, the plugin uses the server that answers first.
 
 ## Development
 Install the [Pebble SDK](https://developer.repebble.com/sdk/), then build the app and run it
@@ -109,6 +133,10 @@ this repository, with changes to support current watches and phone apps:
 * The watch (`src/simply`) and the phone (`src/js/ui/simply-pebble.js`) exchange numbered commands. The
   order in `simply_msg_commands.h` must match `CommandPackets` in `simply-pebble.js`.
 * All other files in `src` and the `wscript` belong to Pebble.js. See [its license](src/PEBBLEJS-LICENSE).
+
+The plugin is in the folder `plugin`. The phone runs it separately from the app, so the build creates a script
+of its own for it, together with the modules listed in the `wscript`. The `plugin` block in `appinfo.json`
+declares what it offers. The phone drops everything that isn't declared there.
 
 The `uuid` in `appinfo.json` identifies the app in the Pebble appstore and must not be changed.
 
