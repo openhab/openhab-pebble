@@ -58,7 +58,9 @@ function createPhone(options, { items = createItems(), servers = { [LOCAL]: () =
     if (status instanceof Error) {
       throw status;
     }
-    return { ok: status === 200, status, json: async () => items };
+    // a server can answer with a text, too
+    const { code, body } = typeof status === 'object' ? status : { code: status, body: JSON.stringify(items) };
+    return { ok: code === 200, status: code, json: async () => JSON.parse(body), text: async () => body };
   }
   async function run(kind, request) {
     const handlers = {};
@@ -188,6 +190,63 @@ test('does nothing unless the user shares openHAB with other apps', async () => 
   }
   // in contrast to the app, the plugin must not fall back to the demo server
   assert.strictEqual((await createPhone({ shareWithApps: 'on' }).read('light')).code, 'AUTH_REQUIRED');
+});
+
+const missing = { code: 404, body: '{"error":{"message":"Item VoiceCommand does not exist!"}}' };
+// answers requests to the item VoiceCommand and to the interpreter
+const createInterpreter = (item, interpreter) => ({
+  servers: { [LOCAL]: (init, pathname) => (pathname === '/rest/items/VoiceCommand' ? item : interpreter) }
+});
+
+test('passes commands on to the item or the interpreter, and returns the answer', async () => {
+  const options = { localUrl: LOCAL, acceptCommands: 'on' };
+  let phone = createPhone(options, createInterpreter(missing, { code: 200, body: 'Es sind 21 °C.' }));
+  const result = await phone.invoke('ask', { text: ' Wie warm ist es im Büro? ' });
+  assert.strictEqual(result.text, 'Es sind 21 °C.');
+  assert.strictEqual(JSON.parse(result.semanticResult).body, 'Es sind 21 °C.');
+  assert.deepStrictEqual(phone.requests.map(({ method, pathname, body }) => [method, pathname, body]), [
+    ['POST', '/rest/items/VoiceCommand', 'Wie warm ist es im Büro?'], ['POST', '/rest/voice/interpreters', 'Wie warm ist es im Büro?']
+  ]);
+  phone = createPhone(options, createInterpreter({ code: 200, body: '' }));
+  assert.strictEqual((await phone.invoke('ask', { text: 'Licht an' })).text, 'Sent to openHAB.');
+  assert.strictEqual(phone.requests.length, 1);
+});
+
+test('explains why a command failed, and never sends it twice', async () => {
+  const options = { localUrl: LOCAL, acceptCommands: 'on' };
+  for (const [item, interpreter, code, message, count] of [
+    [missing, { code: 400, body: '{"error":{"message":"Nicht verstanden."}}' }, 'UNKNOWN', /^Nicht verstanden\.$/, 2],
+    [missing, { code: 400, body: 'Bad Request' }, 'UNKNOWN', /HTTP 400/, 2],
+    [missing, { code: 404, body: '' }, 'UNKNOWN', /default interpreter/, 2],
+    [missing, 401, 'AUTH_REQUIRED', /denied/, 2],
+    [500, 200, 'UNKNOWN', /HTTP 500/, 1],
+    [new TypeError('network'), 200, 'PLUGIN_UNAVAILABLE', /reached/, 1]
+  ]) {
+    const phone = createPhone(options, createInterpreter(item, interpreter));
+    const result = await phone.invoke('ask', { text: 'Licht an' });
+    assert.strictEqual(result.code, code);
+    assert.match(result.message, message);
+    assert.strictEqual(phone.requests.length, count);
+  }
+  for (const args of [undefined, {}, { text: ' ' }, { text: 5 }]) {
+    const phone = createPhone(options);
+    assert.strictEqual((await phone.invoke('ask', args)).code, 'INVALID_ARGS');
+    assert.strictEqual(phone.requests.length, 0);
+  }
+});
+
+test('only accepts commands if the user has turned that on separately', async () => {
+  const phone = createPhone(shared);
+  assert.strictEqual((await phone.invoke('ask', { text: 'Licht an' })).code, 'PERMISSION_DENIED');
+  assert.strictEqual(phone.requests.length, 0);
+  assert.strictEqual((await createPhone({ localUrl: LOCAL, acceptCommands: 'on' }).read('light')).code, 'PERMISSION_DENIED');
+});
+
+test('remembers the server if it only lacks the item VoiceCommand', async () => {
+  const servers = { [LOCAL]: () => new Promise(() => {}), [REMOTE]: (init, pathname) => (pathname === '/rest/items/VoiceCommand' ? missing : 200) };
+  const phone = createPhone({ localUrl: LOCAL, remoteUrl: REMOTE, acceptCommands: 'on' }, { servers });
+  await phone.invoke('ask', { text: 'Licht an' });
+  assert.ok('plugin:server' in phone.storage);
 });
 
 test('uses the server that answers, and sends each its own login', async () => {

@@ -47,6 +47,8 @@
   "Other apps": "Autres applications",
   "Share with other apps": "Partager avec d'autres applications",
   "Other watchfaces, apps and the Index assistant can then see your lights and sensors and switch the lights. Uses the semantic model of openHAB.": "Les autres cadrans, applications et l'assistant Index pourront voir vos lampes et capteurs et commander les lampes. Utilise le modèle sémantique d'openHAB.",
+  "Accept commands from other apps": "Accepter les commandes d'autres applications",
+  "Other apps and the Index assistant can then send any sentence to openHAB, like a voice command on the watch. They can control everything that your voice commands can.": "D'autres applications et l'assistant Index pourront envoyer n'importe quelle phrase à openHAB, comme une commande vocale sur la montre. Elles pourront contrôler tout ce que contrôlent vos commandes vocales.",
   "Appearance": "Apparence",
   "Colors": "Couleurs",
   "Light": "Clair",

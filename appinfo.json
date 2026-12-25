@@ -115,6 +115,30 @@
                     "home/room_lights/brightness",
                     "home/light/brightness"
                 ]
+            },
+            {
+                "callerPermissions": [
+                    "SendCommands"
+                ],
+                "description": "Send a command or question in natural language to openHAB, and get its answer. Use this for everything that the other actions and the sources don't cover, such as scenes, blinds, heating, music or devices other than lights. openHAB doesn't know the conversation, so the text must make sense on its own.",
+                "name": "ask",
+                "parameters": {
+                    "properties": {
+                        "text": {
+                            "description": "The command or question in the user's own language and words, e.g. \"Close the blinds in the kitchen\". Don't translate it.",
+                            "type": "string"
+                        }
+                    },
+                    "required": [
+                        "text"
+                    ],
+                    "type": "object"
+                },
+                "targets": [
+                    "home/home_lights/on",
+                    "home/room_lights/on",
+                    "home/light/on"
+                ]
             }
         ],
         "definesPermissions": [
@@ -127,9 +151,14 @@
                 "kind": "read",
                 "label": "See the sensors in your home",
                 "name": "HomeSensors"
+            },
+            {
+                "kind": "write",
+                "label": "Send any command to openHAB",
+                "name": "SendCommands"
             }
         ],
-        "description": "The user's openHAB smart home. Reads the lights of a room or the whole home, and sensors such as temperature, windows, doors and motion. Turns lights on and off and dims them.",
+        "description": "The user's openHAB smart home. Reads the lights of a room or the whole home, and sensors such as temperature, windows, doors and motion. Turns lights on and off and dims them. Passes any other command or question on to openHAB.",
         "script": "build/plugin.js",
         "sources": [
             {
