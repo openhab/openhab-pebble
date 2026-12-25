@@ -40,6 +40,9 @@ var fields = [
   { section: 'Voice commands' },
   { id: 'confirmVoice', label: 'Confirm on the watch before sending', type: 'checkbox',
     help: 'Hold the middle button on a page to speak.' },
+  { section: 'Other apps' },
+  { id: 'shareWithApps', label: 'Share with other apps', type: 'checkbox', default: 'off',
+    help: 'Other watchfaces, apps and the Index assistant can then see your lights and sensors and switch the lights. Uses the semantic model of openHAB.' },
   { section: 'Appearance' },
   { id: 'theme', label: 'Colors', type: 'select',
     options: { light: 'Light', dark: 'Dark', monochrome: 'Black on white' } }
@@ -141,7 +144,7 @@ exports.createHtml = function (options, sitemaps) {
   var values = {};
   fields.forEach(function (field) {
     if (field.id) {
-      values[field.id] = options[field.id];
+      values[field.id] = options[field.id] || field.default;
     }
     if (field.id === 'sitemap') {
       // without a list, the user has to enter the name

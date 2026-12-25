@@ -24,3 +24,9 @@ test('does not let the server change the settings page', () => {
   assert.ok(html.includes('<option value="&#60;/script&#62;">&#60;/script&#62;</option>'));
   assert.ok(html.includes('"sitemap":"\\u003c/script>"'));
 });
+
+test('shares nothing with other apps unless the user turns it on', () => {
+  const getValue = (options) => JSON.parse(/\)\((\{.*?\}),"pebblejs/.exec(createHtml(options, []))[1]).shareWithApps;
+  assert.strictEqual(getValue({}), 'off');
+  assert.strictEqual(getValue({ shareWithApps: 'on' }), 'on');
+});
