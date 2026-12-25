@@ -14,37 +14,26 @@
 
 // A library containing some useful utilities
 
-var UI = require('ui');
+var View = require('view');
 var WindowMgr = require('windowmgr');
-var Config = require('config');
 /* global module */
 var exports = module.exports = {};
 
-exports.now = function () {
-  return new Date().toLocaleString();
-};
-
 exports.arrayize = function (maybeArray) {
-  if ( ! (maybeArray instanceof Array)) {
+  if (!(maybeArray instanceof Array)) {
     maybeArray = [ maybeArray ];
   }
   return maybeArray;
 };
 
+// Phone apps may keep the log and attach it to support requests, so it must contain neither
+// credentials nor the states of the user's home.
 exports.log = function (msg) {
-  console.log(exports.now() + ": " + msg);
+  console.log(new Date().toISOString() + ': ' + msg);
 };
 
-exports.error = function (title, subtitle) {
-  var card = new UI.Card({
-    title: title,
-    subtitle: subtitle,
-    titleColor: Config.errorTextColor,
-    subtitleColor: Config.errorTextColor,
-    backgroundColor: Config.errorBackgroundColor
-  });
-
-  // Display the Card
+// replaces all windows with an error message
+exports.error = function (title, message) {
   WindowMgr.popAll();
-  WindowMgr.push(card);
+  WindowMgr.push(View.createErrorCard(title, message));
 };

@@ -12,33 +12,28 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A library to track the active windows in the app
+// A library to replace the windows of the app
 
-var SplashWindow = require('splashwindow');
+var WindowStack = require('ui/windowstack');
 /* global module */
 var exports = module.exports = {};
-var windows = [];
 
-exports.push = function(window) {
-  windows.push(window);
+// windows that are to be hidden as soon as another one is shown
+var staleWindows = [];
+
+exports.push = function (window) {
   window.show();
-  if (windows.length == 1) {
-    // hide the splash window if we've pushed our first window
-    SplashWindow.hide();
-   }
+  staleWindows.forEach(function (staleWindow) {
+    staleWindow.hide();
+  });
+  staleWindows = [];
 };
 
-exports.pop = function() {
-  var window = windows.pop();
-  window.hide();
-};
-
+// Removes all windows once the next one is pushed. Until then, the app needs a window to show, as
+// it would close otherwise.
 exports.popAll = function () {
-  // show the splash window if popping all other windows
-  SplashWindow.show();
-  for (var idx in windows) {
-    var window = windows[idx];
-    window.hide();
-  }
-  windows = [];
+  staleWindows = [];
+  WindowStack.each(function (window) {
+    staleWindows.push(window);
+  });
 };

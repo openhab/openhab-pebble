@@ -5,38 +5,18 @@
     ],
     "companyName": "pebble@openhab.org",
     "longName": "openHAB",
-    "projectType": "pebblejs",
+    "projectType": "native",
     "resources": {
         "media": [
-            {
-                "file": "images/menu_icon.png",
-                "name": "IMAGE_MENU_ICON",
-                "type": "bitmap"
-            },
-            {
-                "file": "images/logo_splash.png",
-                "name": "IMAGE_LOGO_SPLASH",
-                "type": "bitmap"
-            },
             {
                 "file": "images/tile_splash.png",
                 "name": "IMAGE_TILE_SPLASH",
                 "type": "bitmap"
             },
             {
-                "file": "fonts/UbuntuMono-Regular.ttf",
-                "name": "MONO_FONT_14",
-                "type": "font"
-            },
-            {
                 "file": "images/logo25.png",
                 "menuIcon": true,
                 "name": "IMAGES_LOGO25_PNG",
-                "type": "bitmap"
-            },
-            {
-                "file": "images/tile_splash.png",
-                "name": "IMAGES_TILE_SPLASH_PNG",
                 "type": "bitmap"
             },
             {
@@ -47,6 +27,11 @@
             {
                 "file": "images/action_icon_down.png",
                 "name": "IMAGES_ACTION_ICON_DOWN_PNG",
+                "type": "bitmap"
+            },
+            {
+                "file": "images/action_icon_stop.png",
+                "name": "IMAGES_ACTION_ICON_STOP_PNG",
                 "type": "bitmap"
             },
             {
@@ -61,11 +46,29 @@
     "targetPlatforms": [
         "aplite",
         "basalt",
-        "chalk"
+        "chalk",
+        "diorite",
+        "emery",
+        "flint",
+        "gabbro"
+    ],
+    "usesPermissions": [
+        {
+            "name": "LocalNetwork",
+            "reason": "To reach your openHAB server at home"
+        },
+        {
+            "name": "Internet",
+            "reason": "To reach your openHAB server by its host name or remotely, for example via myopenHAB"
+        },
+        {
+            "name": "WatchMicrophone",
+            "reason": "For voice commands"
+        }
     ],
     "uuid": "73ad05b2-2f62-4f57-934a-0f820530f401",
-    "versionCode": 1,
-    "versionLabel": "1.8",
+    "versionCode": 2,
+    "versionLabel": "2.0",
     "watchapp": {
         "hiddenApp": false,
         "watchface": false

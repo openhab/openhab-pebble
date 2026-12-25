@@ -12,108 +12,122 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// A library to fetch settings from a phone HTML page
+// A library to fetch settings from the settings page on the phone
 
 var Settings = require('settings');
-var Util = require('util');
-var Base64 = require('base64');
-var Feature = require('platform/feature');
-var configURL = 'http://openhab.github.io/openhab-pebble/';
+var ConfigPage = require('configpage');
+var Theme = require('theme');
 /* global module */
 var exports = module.exports = {};
 
 // a callback for consumers to learn about config changes
-exports.onConfigChanged = function() {
-  Util.log('onConfigChanged not set!');
-  Util.error('Internal Error', 'Config.onConfigChanged not set!');
-};
+exports.onConfigChanged = function () {};
 
-// Fetch Timeline token for display on configuration page
-Pebble.getTimelineToken(
-  function (token) {
-    Settings.option('token', token);
-  },
-  function (error) {
-    console.log('Error getting timeline token: ' + error);
-  }
-);
+var DEMO_URL = 'https://demo.openhab.org';
+var OLD_DEMO_URL = 'http://demo.openhab.org:8080';
+var MYOPENHAB_URL = 'https://home.myopenhab.org';
 
-// populate exports and initialize Settings
-function getConfig() {
-  var localUrl = 'http://demo.openhab.org:8080';
-  if (Settings.option('localUrl')) {
-    localUrl = Settings.option('localUrl');
-  } else {
-    Settings.option('localUrl', localUrl);
-  }
-
-  var remoteUrl = '';
-  if (Settings.option('remoteUrl')) {
-    remoteUrl = Settings.option('remoteUrl');
-  } else {
-    Settings.option('remoteUrl', remoteUrl);
-  }
-  
-  exports.localUrl = localUrl;
-  exports.remoteUrl = remoteUrl;
-  exports.server = localUrl;
-  
-  var user = '';
-  if (Settings.option('username')) {
-    user = Settings.option('username');
-  } else {
-    Settings.option('username', user);
-  }
-  
-  var password = '';
-  if (Settings.option('password')) {
-    password = Settings.option('password');
-  } else {
-    Settings.option('password', password);
-  }
-  
-  exports.auth = "Basic " + Base64.encode(user + ':' + password);
-  
-  exports.sitemap = '';
-  if (Settings.option('sitemap')) {
-    exports.sitemap = Settings.option('sitemap');
-  } else {
-    Settings.option('sitemap', exports.sitemap);
-  }
-  
-  exports.confirmVoice = true;
-  if (Settings.option('confirmVoice') == 'off') {
-    exports.confirmVoice = false;
-  } else {
-    Settings.option('confirmVoice', 'on');
-  }
-  
-  exports.statusTextColor = Feature.color('white', 'white');
-  exports.statusBackgroundColor = Feature.color('orange', 'black');
-  exports.actionBackgroundColor = Feature.color('veryLightBlue', 'black');
-  exports.menuSectionTextColor = Feature.color('white', 'black');
-  exports.menuSectionBackgroundColor = Feature.color('veryLightBlue', 'white'); 
-  exports.menuTextColor = Feature.color('black', 'black');
-  exports.menuBackgroundColor = Feature.color('white', 'white');
-  exports.menuHighlightTextColor = Feature.color('white', 'white');
-  exports.menuHighlightBackgroundColor = Feature.color('blue', 'black');
-  exports.errorTitleColor = Feature.color('white', 'black');
-  exports.errorBackgroundColor = Feature.color('red', 'white');
-  exports.windowTextColor = Feature.color('black', 'white');
-  exports.windowBackgroundColor = Feature.color('white', 'black');
+// scheme is what to use if the user hasn't entered any
+function normalizeUrl(url, scheme) {
+  url = (url || '').trim().replace(/\/+$/, '');
+  return !url || /^https?:\/\//i.test(url) ? url : scheme + url;
 }
 
-// initialize things from local storage, if it exists
-getConfig();
+// Before 2.0, there was only one login for both servers, and an API token had to be entered as
+// the username.
+function migrateSettings() {
+  var username = Settings.option('username');
+  var password = Settings.option('password');
+  if (username && !password) {
+    Settings.option('apiToken', username);
+  } else if (username) {
+    Settings.option({ localUsername: username, localPassword: password });
+    if (normalizeUrl(Settings.option('remoteUrl'), 'https://')) {
+      // otherwise, this would send the local login to myopenHAB
+      Settings.option({ remoteUsername: username, remotePassword: password });
+    }
+  }
+  Settings.option({ username: '', password: '', token: '' });
+  // earlier versions saved the demo server when there was no local URL
+  if (!Settings.option('demoUrlMigrated')) {
+    var localUrl = normalizeUrl(Settings.option('localUrl'), 'http://');
+    if (localUrl === OLD_DEMO_URL || localUrl === DEMO_URL) {
+      Settings.option('localUrl', '');
+    }
+    Settings.option('demoUrlMigrated', 'yes');
+  }
+}
 
-// configure phone setup url
+// populates exports from the settings
+function readSettings() {
+  exports.apiToken = Settings.option('apiToken') || '';
+  exports.localUsername = Settings.option('localUsername') || '';
+  exports.localPassword = Settings.option('localPassword') || '';
+  exports.remoteUsername = Settings.option('remoteUsername') || '';
+  exports.remotePassword = Settings.option('remotePassword') || '';
+
+  exports.localUrl = normalizeUrl(Settings.option('localUrl'), 'http://');
+  // the login must not be sent through the internet without encryption by accident
+  exports.remoteUrl = normalizeUrl(Settings.option('remoteUrl'), 'https://');
+  if (!exports.remoteUrl && exports.remoteUsername && exports.remotePassword) {
+    exports.remoteUrl = MYOPENHAB_URL;
+  }
+  // without any server, there is only the demo server left to offer
+  exports.isServerMissing = !exports.localUrl && !exports.remoteUrl;
+  // the server in use, and whether this is the remote one
+  exports.server = exports.localUrl || exports.remoteUrl || DEMO_URL;
+  exports.isRemote = !exports.localUrl && !!exports.remoteUrl;
+
+  exports.sitemap = Settings.option('sitemap') || '';
+  exports.confirmVoice = Settings.option('confirmVoice') !== 'off';
+  exports.theme = Theme.get(Settings.option('theme'));
+}
+
+exports.hasOtherServer = function () {
+  return !!exports.localUrl && !!exports.remoteUrl;
+};
+
+// Switches between the local and the remote server. Call this only if there are both.
+exports.switchServer = function () {
+  exports.isRemote = !exports.isRemote;
+  exports.server = exports.isRemote ? exports.remoteUrl : exports.localUrl;
+};
+
+// Whether to look for a server in the local network. Anybody there can claim a host name, so
+// don't pick a server on our own if the user has set one or if it would receive credentials.
+exports.canDiscover = function () {
+  return exports.isServerMissing && !exports.apiToken && !exports.localUsername && !exports.localPassword;
+};
+
+exports.saveLocalUrl = function (url) {
+  Settings.option('localUrl', url);
+  readSettings();
+};
+
+exports.saveSitemap = function (name) {
+  Settings.option('sitemap', name);
+  exports.sitemap = name;
+};
+
+// remembers the sitemaps of the server, so that the settings page can offer them
+exports.saveSitemapList = function (sitemaps) {
+  Settings.data('sitemaps', sitemaps.map(function (sitemap) {
+    return { name: sitemap.name, label: sitemap.label || sitemap.name };
+  }));
+};
+
+migrateSettings();
+readSettings();
+
+// configure phone setup page
 Settings.config(
-  { url: configURL },
-  function(e) {
-    Util.log('Configuration window returned: ' + e.response);
-    if (e.response) {
-      // re-initialize exports from Settings
-      getConfig();
+  { url: '', hash: false },
+  function () {
+    return ConfigPage.createUrl(Settings.option(), Settings.data('sitemaps') || []);
+  },
+  function (e) {
+    if (e.response && !e.failed) {
+      readSettings();
       exports.onConfigChanged();
     }
   }

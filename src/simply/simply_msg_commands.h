@@ -1,0 +1,40 @@
+#pragma once
+
+typedef enum Command Command;
+
+//! The order must match CommandPackets in src/js/ui/simply-pebble.js
+enum Command {
+  CommandSegment = 1,
+  CommandReady,
+  CommandWindowShow,
+  CommandWindowHide,
+  CommandWindowShowEvent,
+  CommandWindowHideEvent,
+  CommandWindowProps,
+  CommandWindowButtonConfig,
+  CommandWindowStatusBar,
+  CommandWindowActionBar,
+  CommandClick,
+  CommandLongClick,
+  CommandCardClear,
+  CommandCardText,
+  CommandCardStyle,
+  CommandMenuClear,
+  CommandMenuProps,
+  CommandMenuSection,
+  CommandMenuGetSection,
+  CommandMenuItem,
+  CommandMenuGetItem,
+  CommandMenuSelection,
+  CommandMenuGetSelection,
+  CommandMenuSelectionEvent,
+  CommandMenuSelect,
+  CommandMenuLongSelect,
+  CommandStageClear,
+  CommandElementInsert,
+  CommandElementFrame,
+  CommandElementText,
+  CommandElementTextStyle,
+  CommandVoiceStart,
+  CommandVoiceData,
+};
